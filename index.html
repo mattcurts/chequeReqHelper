@@ -1,0 +1,637 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>UVSS Cheque Requisition Auto-Filler</title>
+<link rel="icon" type="image/svg+xml" href="./assets/icon.svg" />
+<style>
+  :root {
+    --bg: #f6f7f9;
+    --card: #ffffff;
+    --border: #dcdfe6;
+    --text: #1a1d24;
+    --muted: #5c6475;
+    --accent: #111827;
+    --accent-hover: #2563eb;
+    --ok-bg: #ecfdf5;
+    --ok-border: #a7f3d0;
+    --ok-text: #065f46;
+    --warn-bg: #fff8e6;
+    --warn-border: #f0c36d;
+    --warn-text: #7a4f01;
+    --err-bg: #fef2f2;
+    --err-border: #fca5a5;
+    --err-text: #991b1b;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    line-height: 1.45;
+  }
+  .container {
+    max-width: 1000px;
+    margin: 28px auto;
+    padding: 0 20px 48px;
+  }
+  header {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 12px;
+    margin-bottom: 20px;
+  }
+  h1 { font-size: 1.45rem; margin: 0; }
+  .subtitle { color: var(--muted); font-size: 0.92rem; margin: 4px 0 0; }
+  .privacy-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 5px 11px;
+    border-radius: 999px;
+    background: var(--ok-bg);
+    border: 1px solid var(--ok-border);
+    color: var(--ok-text);
+    font-size: 0.78rem;
+    font-weight: 600;
+    white-space: nowrap;
+  }
+  .grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 18px;
+  }
+  @media (max-width: 820px) { .grid { grid-template-columns: 1fr; } }
+  .card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 18px 20px;
+    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.03);
+  }
+  .card h2 {
+    margin: 0 0 12px;
+    font-size: 1.02rem;
+    border-bottom: 1px solid #eef0f4;
+    padding-bottom: 8px;
+  }
+  .field-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px 12px;
+  }
+  .field-full { grid-column: 1 / -1; }
+  label {
+    display: block;
+    font-size: 0.8rem;
+    font-weight: 600;
+    color: var(--muted);
+    margin-bottom: 4px;
+  }
+  input[type="text"], input[type="email"], select, textarea {
+    width: 100%;
+    padding: 8px 10px;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    font-size: 0.9rem;
+    font-family: inherit;
+    background: #fff;
+  }
+  textarea {
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 0.84rem;
+    min-height: 155px;
+    resize: vertical;
+  }
+  .dropzone {
+    border: 2px dashed var(--border);
+    border-radius: 8px;
+    padding: 16px 14px;
+    text-align: center;
+    cursor: pointer;
+    margin-bottom: 10px;
+    background: #fafbfc;
+    transition: border-color 0.15s, background 0.15s;
+  }
+  .dropzone.dragover { border-color: var(--accent-hover); background: #eff6ff; }
+  .dropzone small { display: block; color: var(--muted); margin-top: 4px; }
+  .file-pill {
+    display: none;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 8px 11px;
+    border-radius: 7px;
+    background: #eff6ff;
+    border: 1px solid #bfdbfe;
+    color: #1e3a8a;
+    font-size: 0.86rem;
+    margin-bottom: 10px;
+  }
+  .file-pill.show { display: flex; }
+  .sheet-picker {
+    display: none;
+    margin-bottom: 10px;
+  }
+  .sheet-picker.show { display: block; }
+  .row-actions {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    flex-wrap: wrap;
+    margin-top: 10px;
+  }
+  .checkbox-inline {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 0.86rem;
+    color: var(--text);
+    font-weight: 400;
+    margin: 0;
+    cursor: pointer;
+  }
+  button {
+    appearance: none;
+    border: 1px solid transparent;
+    border-radius: 7px;
+    padding: 9px 15px;
+    font-size: 0.9rem;
+    font-weight: 600;
+    cursor: pointer;
+    background: var(--accent);
+    color: #fff;
+    transition: background 0.15s, opacity 0.15s;
+  }
+  button:hover:not(:disabled) { background: var(--accent-hover); }
+  button:disabled { opacity: 0.5; cursor: not-allowed; }
+  button.secondary {
+    background: #fff;
+    color: var(--text);
+    border-color: var(--border);
+  }
+  button.secondary:hover:not(:disabled) { background: #f3f4f6; }
+  button.tiny {
+    padding: 4px 9px;
+    font-size: 0.78rem;
+    border-radius: 5px;
+  }
+  .actions-bar {
+    display: flex;
+    gap: 10px;
+    flex-wrap: wrap;
+    margin-top: 16px;
+  }
+  .banner {
+    padding: 10px 13px;
+    border-radius: 7px;
+    font-size: 0.88rem;
+    margin-top: 14px;
+    display: none;
+  }
+  .banner.show { display: block; }
+  .banner.error { background: var(--err-bg); border: 1px solid var(--err-border); color: var(--err-text); }
+  .banner.warn { background: var(--warn-bg); border: 1px solid var(--warn-border); color: var(--warn-text); }
+  .preview-card { margin-top: 18px; }
+  .table-wrap { overflow-x: auto; }
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 0.88rem;
+  }
+  th, td {
+    text-align: left;
+    padding: 8px 10px;
+    border-bottom: 1px solid #eef0f4;
+  }
+  th { font-size: 0.78rem; text-transform: uppercase; letter-spacing: 0.03em; color: var(--muted); }
+  td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
+  .summary-pill {
+    font-size: 0.85rem;
+    color: var(--muted);
+    font-weight: 500;
+  }
+  .delivery-extra { display: none; }
+  .delivery-extra.show { display: block; }
+</style>
+</head>
+<body>
+<div class="container">
+  <header>
+    <div>
+      <h1>UVSS Cheque Requisition Auto-Filler</h1>
+      <p class="subtitle">Upload an <strong>Excel (.xlsx, .xlsm, .xls, .ods)</strong> or <strong>CSV</strong> file with <strong>name</strong> and <strong>total amount</strong> columns to auto-fill ChequeReqForm2021 PDFs.</p>
+    </div>
+    <span class="privacy-badge" title="All spreadsheet parsing and PDF generation happens locally inside your browser.">
+      Runs locally in your browser
+    </span>
+  </header>
+
+  <div class="grid">
+    <section class="card">
+      <h2>1. Payees Spreadsheet (Excel or CSV)</h2>
+      <div id="dropzone" class="dropzone">
+        <strong>Drop Excel or CSV file here</strong> or click to browse
+        <small>Supports .xlsx, .xlsm, .xls, .ods, .csv · Columns: name, total amount (optional: email)</small>
+        <input id="fileInput" type="file" accept=".xlsx,.xlsm,.xls,.ods,.csv,.tsv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel,text/csv" hidden />
+      </div>
+      <div id="filePill" class="file-pill">
+        <span id="filePillLabel"></span>
+        <button type="button" class="secondary tiny" id="clearFileBtn">Clear</button>
+      </div>
+      <div id="sheetPicker" class="sheet-picker">
+        <label for="sheetSelect">Worksheet</label>
+        <select id="sheetSelect"></select>
+      </div>
+      <textarea id="csvText" placeholder="Or paste CSV here:&#10;name,total amount&#10;Jordan Patel,250.00"></textarea>
+      <div class="row-actions">
+        <label class="checkbox-inline">
+          <input id="noHeader" type="checkbox" />
+          No header row (name, total amount)
+        </label>
+        <div style="display:flex; gap:8px;">
+          <button type="button" class="secondary" id="loadSampleBtn">Load Sample</button>
+          <button type="button" class="secondary" id="previewBtn">Refresh Preview</button>
+        </div>
+      </div>
+    </section>
+
+    <section class="card">
+      <h2>2. Default Form Fields</h2>
+      <div class="field-grid">
+        <div class="field-full">
+          <label for="for_payment_of">For payment of</label>
+          <input id="for_payment_of" type="text" />
+        </div>
+        <div>
+          <label for="requested_by">Requested by</label>
+          <input id="requested_by" type="text" />
+        </div>
+        <div>
+          <label for="department">of (Department / Board)</label>
+          <input id="department" type="text" />
+        </div>
+        <div>
+          <label for="requestor_email">Requestor's email</label>
+          <input id="requestor_email" type="email" />
+        </div>
+        <div>
+          <label for="date_requested">Date requested</label>
+          <input id="date_requested" type="text" />
+        </div>
+        <div class="field-full">
+          <label for="account_name">Name of Account Charged</label>
+          <input id="account_name" type="text" />
+        </div>
+        <div>
+          <label for="account_code">Account Code</label>
+          <input id="account_code" type="text" />
+        </div>
+        <div>
+          <label for="department_code">Department Code</label>
+          <input id="department_code" type="text" />
+        </div>
+        <div>
+          <label for="approved_by">(1) Approved by</label>
+          <input id="approved_by" type="text" />
+        </div>
+        <div>
+          <label for="delivery">Delivery (optional)</label>
+          <select id="delivery">
+            <option value="">Leave blank</option>
+            <option value="pickup">Pick up by payee</option>
+            <option value="pickup_other">Pick up by other</option>
+            <option value="mail">Mail</option>
+          </select>
+        </div>
+        <div id="pickupByWrap" class="field-full delivery-extra">
+          <label for="pickup_by">Pick up by (person other than payee)</label>
+          <input id="pickup_by" type="text" />
+        </div>
+        <div id="mailAddressWrap" class="field-full delivery-extra">
+          <label for="mail_address">Mailing address (separate lines with semicolons)</label>
+          <input id="mail_address" type="text" placeholder="3800 Finnerty Rd; Victoria, BC V8P 5C2" />
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <div id="errorBanner" class="banner error"></div>
+  <div id="warnBanner" class="banner warn"></div>
+
+  <section class="card preview-card">
+    <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:10px;">
+      <h2 style="margin:0; border:none; padding:0;">3. Preview &amp; Download</h2>
+      <span id="summaryPill" class="summary-pill">Upload a spreadsheet or click Load Sample</span>
+    </div>
+    <div id="previewTableWrap" class="table-wrap"></div>
+    <div class="actions-bar">
+      <button type="button" id="downloadCombinedBtn" disabled>Download Combined PDF</button>
+      <button type="button" class="secondary" id="downloadZipBtn" disabled>Download ZIP (Individual + Combined PDFs)</button>
+    </div>
+  </section>
+</div>
+
+<script src="./assets/vendor/pdf-lib.min.js"></script>
+<script src="./assets/vendor/xlsx.full.min.js"></script>
+<script src="./assets/vendor/jszip.min.js"></script>
+<script src="./assets/app.js"></script>
+<script>
+(function () {
+  "use strict";
+  const App = window.ChequeReqApp;
+  const TEMPLATE_URL = "./assets/ChequeReqForm2021.pdf";
+
+  const dropzone = document.getElementById("dropzone");
+  const fileInput = document.getElementById("fileInput");
+  const filePill = document.getElementById("filePill");
+  const filePillLabel = document.getElementById("filePillLabel");
+  const clearFileBtn = document.getElementById("clearFileBtn");
+  const sheetPicker = document.getElementById("sheetPicker");
+  const sheetSelect = document.getElementById("sheetSelect");
+  const csvText = document.getElementById("csvText");
+  const noHeader = document.getElementById("noHeader");
+  const errorBanner = document.getElementById("errorBanner");
+  const warnBanner = document.getElementById("warnBanner");
+  const previewTableWrap = document.getElementById("previewTableWrap");
+  const summaryPill = document.getElementById("summaryPill");
+  const downloadCombinedBtn = document.getElementById("downloadCombinedBtn");
+  const downloadZipBtn = document.getElementById("downloadZipBtn");
+  const deliverySelect = document.getElementById("delivery");
+  const pickupByWrap = document.getElementById("pickupByWrap");
+  const mailAddressWrap = document.getElementById("mailAddressWrap");
+
+  for (const [key, val] of Object.entries(App.DEFAULT_VALUES)) {
+    const el = document.getElementById(key);
+    if (el) el.value = val;
+  }
+
+  let loadedWorkbook = null; // { name: string, wb: WorkBook }
+  let currentParsed = null;
+  let cachedTemplateBytes = null;
+
+  function escapeHtml(s) {
+    return String(s).replace(/[&<>"']/g, c => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[c]));
+  }
+  function showError(msg) {
+    errorBanner.textContent = msg || "";
+    errorBanner.classList.toggle("show", Boolean(msg));
+  }
+  function showWarnings(list) {
+    if (!list || !list.length) {
+      warnBanner.textContent = "";
+      warnBanner.classList.remove("show");
+      return;
+    }
+    warnBanner.innerHTML = "<strong>Heads up:</strong><br>" + list.map(escapeHtml).join("<br>");
+    warnBanner.classList.add("show");
+  }
+
+  function updateDeliveryExtras() {
+    pickupByWrap.classList.toggle("show", deliverySelect.value === "pickup_other");
+    mailAddressWrap.classList.toggle("show", deliverySelect.value === "mail");
+  }
+  deliverySelect.addEventListener("change", () => {
+    updateDeliveryExtras();
+    if (hasInput()) runPreview();
+  });
+
+  function collectDefaults() {
+    const defs = {};
+    for (const key of Object.keys(App.DEFAULT_VALUES)) {
+      const el = document.getElementById(key);
+      if (el) defs[key] = el.value;
+    }
+    return defs;
+  }
+
+  function hasInput() {
+    return Boolean(loadedWorkbook) || Boolean(csvText.value.trim());
+  }
+
+  function clearUploadedWorkbook() {
+    loadedWorkbook = null;
+    fileInput.value = "";
+    filePill.classList.remove("show");
+    sheetPicker.classList.remove("show");
+    sheetSelect.innerHTML = "";
+  }
+
+  function setActionButtonsEnabled(enabled) {
+    downloadCombinedBtn.disabled = !enabled;
+    downloadZipBtn.disabled = !enabled;
+  }
+
+  async function getTemplateBytes() {
+    if (cachedTemplateBytes) return cachedTemplateBytes;
+    const resp = await fetch(TEMPLATE_URL);
+    if (!resp.ok) {
+      throw new Error(`Could not load blank form template (${resp.status}).`);
+    }
+    cachedTemplateBytes = new Uint8Array(await resp.arrayBuffer());
+    return cachedTemplateBytes;
+  }
+
+  function triggerDownload(bytes, mimeType, filename) {
+    const blob = new Blob([bytes], { type: mimeType });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 5000);
+  }
+
+  function runPreview() {
+    showError("");
+    showWarnings([]);
+    currentParsed = null;
+    setActionButtonsEnabled(false);
+
+    if (!hasInput()) {
+      summaryPill.textContent = "Upload a spreadsheet or click Load Sample";
+      previewTableWrap.innerHTML = "";
+      return;
+    }
+
+    try {
+      const defaults = collectDefaults();
+      let parsed;
+      if (loadedWorkbook) {
+        const chosenSheet = sheetSelect.value || undefined;
+        parsed = App.parseWorkbook(window.XLSX, loadedWorkbook.wb, defaults, noHeader.checked, chosenSheet);
+        if (parsed.sheet_names.length > 1) {
+          sheetSelect.innerHTML = parsed.sheet_names
+            .map(s => `<option value="${escapeHtml(s)}">${escapeHtml(s)}</option>`)
+            .join("");
+          sheetSelect.value = parsed.active_sheet;
+          sheetPicker.classList.add("show");
+        } else {
+          sheetPicker.classList.remove("show");
+        }
+        filePillLabel.textContent = `Loaded: ${loadedWorkbook.name} (Sheet: ${parsed.active_sheet})`;
+      } else {
+        parsed = App.parseCsvString(window.XLSX, csvText.value, defaults, noHeader.checked);
+      }
+
+      currentParsed = parsed;
+      setActionButtonsEnabled(true);
+      showWarnings(parsed.warnings);
+      summaryPill.textContent = `${parsed.requests.length} form(s) · Total ${parsed.total_formatted}`;
+
+      const hasEmail = parsed.requests.some(r => r.payee_email);
+      const rowsHtml = parsed.requests.map((r, i) => `
+        <tr>
+          <td>${i + 1}</td>
+          <td>${escapeHtml(r.payee_name)}</td>
+          ${hasEmail ? `<td>${escapeHtml(r.payee_email)}</td>` : ""}
+          <td>${escapeHtml(r.for_payment_of)}</td>
+          <td>${escapeHtml(r.account_name)} (${escapeHtml(r.account_code)}/${escapeHtml(r.department_code)})</td>
+          <td class="num">${escapeHtml(r.formatted_amount)}</td>
+          <td class="num"><button type="button" class="secondary tiny" data-single-idx="${i}">PDF</button></td>
+        </tr>
+      `).join("");
+
+      previewTableWrap.innerHTML = `
+        <table>
+          <thead>
+            <tr>
+              <th>#</th>
+              <th>Payee</th>
+              ${hasEmail ? "<th>Email</th>" : ""}
+              <th>For Payment Of</th>
+              <th>Account</th>
+              <th class="num">Total Amount</th>
+              <th class="num">Form</th>
+            </tr>
+          </thead>
+          <tbody>${rowsHtml}</tbody>
+        </table>
+      `;
+    } catch (err) {
+      showError(err && err.message ? err.message : String(err));
+      summaryPill.textContent = "Error";
+      previewTableWrap.innerHTML = "";
+    }
+  }
+
+  async function handleFile(file) {
+    if (!file) return;
+    showError("");
+    const lower = file.name.toLowerCase();
+    const isExcel = lower.endsWith(".xlsx") || lower.endsWith(".xlsm") || lower.endsWith(".xls") || lower.endsWith(".ods");
+    try {
+      if (isExcel) {
+        const buf = await file.arrayBuffer();
+        const wb = window.XLSX.read(buf, { type: "array" });
+        loadedWorkbook = { name: file.name, wb };
+        csvText.value = "";
+        sheetSelect.innerHTML = "";
+        sheetPicker.classList.remove("show");
+        filePillLabel.textContent = `Loaded: ${file.name}`;
+        filePill.classList.add("show");
+      } else {
+        clearUploadedWorkbook();
+        csvText.value = await file.text();
+      }
+      runPreview();
+    } catch (err) {
+      showError(`Could not read '${file.name}': ${err && err.message ? err.message : err}`);
+    }
+  }
+
+  dropzone.addEventListener("click", () => fileInput.click());
+  dropzone.addEventListener("dragover", e => { e.preventDefault(); dropzone.classList.add("dragover"); });
+  dropzone.addEventListener("dragleave", () => dropzone.classList.remove("dragover"));
+  dropzone.addEventListener("drop", async e => {
+    e.preventDefault();
+    dropzone.classList.remove("dragover");
+    await handleFile(e.dataTransfer.files[0]);
+  });
+  fileInput.addEventListener("change", async () => {
+    await handleFile(fileInput.files[0]);
+  });
+  clearFileBtn.addEventListener("click", () => {
+    clearUploadedWorkbook();
+    runPreview();
+  });
+  sheetSelect.addEventListener("change", runPreview);
+  noHeader.addEventListener("change", () => { if (hasInput()) runPreview(); });
+  csvText.addEventListener("input", () => {
+    if (loadedWorkbook && csvText.value.trim()) clearUploadedWorkbook();
+  });
+
+  for (const key of Object.keys(App.DEFAULT_VALUES)) {
+    const el = document.getElementById(key);
+    if (el && el.tagName === "INPUT") {
+      el.addEventListener("change", () => { if (hasInput()) runPreview(); });
+    }
+  }
+
+  document.getElementById("loadSampleBtn").addEventListener("click", () => {
+    clearUploadedWorkbook();
+    csvText.value = App.SAMPLE_CSV;
+    noHeader.checked = false;
+    runPreview();
+  });
+  document.getElementById("previewBtn").addEventListener("click", runPreview);
+
+  previewTableWrap.addEventListener("click", async e => {
+    const btn = e.target.closest("button[data-single-idx]");
+    if (!btn || !currentParsed) return;
+    const idx = Number(btn.getAttribute("data-single-idx"));
+    const req = currentParsed.requests[idx];
+    if (!req) return;
+    btn.disabled = true;
+    const orig = btn.textContent;
+    btn.textContent = "...";
+    try {
+      const templateBytes = await getTemplateBytes();
+      const pdfBytes = await App.buildSinglePdfBytes(window.PDFLib, templateBytes, req);
+      const num = String(idx + 1).padStart(2, "0");
+      triggerDownload(pdfBytes, "application/pdf", `ChequeReq_${num}_${App.safeFilenameSlug(req.payee_name)}.pdf`);
+    } catch (err) {
+      showError(err && err.message ? err.message : String(err));
+    } finally {
+      btn.disabled = false;
+      btn.textContent = orig;
+    }
+  });
+
+  async function runBatchDownload(mode, btn) {
+    runPreview();
+    if (!currentParsed) return;
+    const orig = btn.textContent;
+    downloadCombinedBtn.disabled = true;
+    downloadZipBtn.disabled = true;
+    btn.textContent = "Generating...";
+    try {
+      const templateBytes = await getTemplateBytes();
+      if (mode === "zip") {
+        const zipBytes = await App.buildZipBlob(window.PDFLib, window.JSZip, templateBytes, currentParsed.requests);
+        triggerDownload(zipBytes, "application/zip", "cheque_requisitions.zip");
+      } else {
+        const pdfBytes = await App.buildCombinedPdfBytes(window.PDFLib, templateBytes, currentParsed.requests);
+        triggerDownload(pdfBytes, "application/pdf", "all_cheque_reqs.pdf");
+      }
+    } catch (err) {
+      showError(err && err.message ? err.message : String(err));
+    } finally {
+      btn.textContent = orig;
+      setActionButtonsEnabled(Boolean(currentParsed));
+    }
+  }
+
+  downloadCombinedBtn.addEventListener("click", e => runBatchDownload("combined", e.currentTarget));
+  downloadZipBtn.addEventListener("click", e => runBatchDownload("zip", e.currentTarget));
+})();
+</script>
+</body>
+</html>
